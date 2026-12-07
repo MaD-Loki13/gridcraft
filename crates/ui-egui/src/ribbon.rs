@@ -69,7 +69,8 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                     if app.chrome.file_tab {
                         file_menu(app, ui);
                     }
-                    let mut tabs: Vec<&str> = TABS.to_vec();
+                    // DoeringCraft: framed by the Dashboard, macros and agent control have no use.
+                    let mut tabs: Vec<&str> = TABS.iter().copied().filter(|tab| !(app.hosted && *tab == "Automate")).collect();
                     let ctx_tabs = contextual_tabs(app);
                     tabs.extend(ctx_tabs.iter());
                     for tab in tabs {
@@ -153,7 +154,7 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                             "Data" => data(app, ui),
                             "Review" => review(app, ui),
                             "View" => view(app, ui),
-                            "Automate" => automate(app, ui),
+                            "Automate" if !app.hosted => automate(app, ui),
                             "Table Design" => table_design(app, ui),
                             "Chart Design" => chart_design(app, ui),
                             crate::paper_view::TAB => crate::paper_view::ribbon_tab(app, ui),

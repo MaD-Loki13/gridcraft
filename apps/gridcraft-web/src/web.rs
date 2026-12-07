@@ -91,6 +91,21 @@ pub fn start() {
                     // and `prefs.json`; a saved language replaces the browser's.
                     let (stored_ui, stored_prefs) = (stored(crate::prefs::UI_KEY), stored(crate::prefs::PREFS_KEY));
                     crate::prefs::restore(&mut app, stored_ui.as_deref(), stored_prefs.as_deref());
+                    // DoeringCraft: German only, whatever the browser or an earlier visit says.
+                    app.ui.language = gridcraft_ui_egui::i18n::Language::De;
+                    // DoeringCraft: `?theme=hell|dunkel` (or light|dark) pins the theme to the host
+                    // page's, after the stored preferences so that it wins over an earlier visit.
+                    match query_param("theme").as_deref() {
+                        Some("dunkel" | "dark") => {
+                            app.ui.system_theme = false;
+                            app.ui.dark = true;
+                        }
+                        Some("hell" | "light") => {
+                            app.ui.system_theme = false;
+                            app.ui.dark = false;
+                        }
+                        _ => {}
+                    }
                     let mut prefs = crate::prefs::PrefsSync::new(stored_ui, stored_prefs);
                     SheetApp::setup_context_for_language(&cc.egui_ctx, false, app.ui.language);
                     if let Some(bridge) = &app_bridge {
@@ -98,6 +113,11 @@ pub fn start() {
                         if let Some(author) = query_param("author") {
                             crate::host::Bridge::set_author(&mut app, &author);
                         }
+                        // DoeringCraft: framed by the Dashboard, without the parts its page covers
+                        // (Share, the theme switch, Automate); `?name=` names a new workbook, for
+                        // which the page sends no `gridcraft:open`.
+                        app.hosted = true;
+                        app.host_new_name = query_param("name").and_then(|name| crate::host::new_workbook_name(&name));
                         bridge.post_ready();
                     }
                     crate::api::install(&mut app, cc.egui_ctx.clone());
@@ -111,7 +131,10 @@ pub fn start() {
         if let Some(el) = document.get_element_by_id(LOADING_ID) {
             match result {
                 Ok(()) => el.remove(),
-                Err(e) => el.set_inner_html(&format!("<p>GridCraft failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
+                // DoeringCraft: German, like the rest of the page.
+                Err(e) => el.set_inner_html(&format!(
+                    "<p>DoeringCraft Tabelle konnte nicht starten: {e:?}</p><p>Benötigt wird ein Browser mit WebGPU oder WebGL2.</p>"
+                )),
             }
         }
     });

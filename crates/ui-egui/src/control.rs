@@ -300,6 +300,10 @@ pub fn handle(app: &mut SheetApp, ctx: &egui::Context, method: &str, p: &Json) -
                 ("app.language.english", "Interface Language: English", ""),
                 ("app.language.japanese", "Interface Language: Japanese", ""),
             ] {
+                // DoeringCraft: the web build has no update check, so the command list doesn't offer one.
+                if cfg!(target_arch = "wasm32") && id == "app.checkForUpdates" {
+                    continue;
+                }
                 v.push(json!({"id": id, "label": label, "params": params, "enabled": true, "ui": true}));
             }
             ok(Json::Array(filter_commands(v, s("search"))))

@@ -32,6 +32,8 @@ impl SheetApp {
             session,
             ui: UiState::default(),
             chrome: Chrome::default(),
+            hosted: false,
+            host_new_name: None,
             views: HashMap::new(),
             editor: None,
             text_box_editor: None,
@@ -152,6 +154,13 @@ impl SheetApp {
         // (`doc_windows` decides what having none left means).
         if self.session.active().is_none() && !self.native_windows {
             self.session.new_workbook();
+            // DoeringCraft: the first new workbook carries the Dashboard's file name (`?name=`), so
+            // a save hands that name back instead of `Mappe1.xlsx`.
+            if let Some(name) = self.host_new_name.take()
+                && let Some(d) = self.session.active_mut()
+            {
+                d.title = name;
+            }
         }
         self.follow_active_window();
     }
@@ -211,6 +220,10 @@ impl SheetApp {
         // workbook refuses it, its window comes back to the front with the draft open.
         if self.draft_elsewhere() {
             self.commit_edit(0, 0, false, false);
+        }
+        // DoeringCraft: the web build runs inside the Doering Dashboard, which is German only.
+        if cfg!(target_arch = "wasm32") {
+            self.ui.language = i18n::Language::De;
         }
         // The language the widgets translate with this frame (see `i18n::current`).
         i18n::set_current(&ctx, self.ui.language);

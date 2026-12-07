@@ -55,7 +55,14 @@ pub fn app_id() -> &'static str {
 
 pub const fn name_for(channel: Channel) -> &'static str {
     match channel {
-        Channel::Stable => "GridCraft",
+        // DoeringCraft: the web build is the Doering Dashboard's spreadsheet and shows that name.
+        Channel::Stable => {
+            if cfg!(target_arch = "wasm32") {
+                "DoeringCraft Tabelle"
+            } else {
+                "GridCraft"
+            }
+        }
         Channel::NightlyV1 => "GridCraft Nightly",
     }
 }

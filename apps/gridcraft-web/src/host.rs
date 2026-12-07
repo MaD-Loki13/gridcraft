@@ -23,7 +23,7 @@
 //! exports are handed to the page rather than downloaded, and `?author=` names the user for new
 //! notes and comments.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use craft_web_host::web::{FileData, Host, Message};
@@ -49,6 +49,8 @@ pub struct Bridge {
     save_target: Rc<SaveTarget>,
     /// Names of the files handed to the host since the last frame.
     saved: Rc<RefCell<Vec<String>>>,
+    /// DoeringCraft: the host asked to save (`gridcraft:save-request`); handled in [`Self::sync`].
+    save_requested: Rc<Cell<bool>>,
 }
 
 impl Bridge {
@@ -68,12 +70,13 @@ impl Bridge {
             }
             Mode::Page => SaveTarget::Page(canvas.clone()),
         };
-        Some(Self { host: Rc::new(host), save_target: Rc::new(save_target), saved: Rc::default() })
+        Some(Self { host: Rc::new(host), save_target: Rc::new(save_target), saved: Rc::default(), save_requested: Rc::default() })
     }
 
     /// Send saved and exported files to the host instead of downloading them, and hear files
     /// from it.
     pub fn connect(&self, services: &mut Services, inbox: Inbox, ctx: egui::Context) {
+        self.listen_save_request(ctx.clone());
         self.listen(inbox, ctx);
         let bridge = self.clone();
         services.download = Some(Box::new(move |name: &str, bytes: &[u8]| {
@@ -103,9 +106,20 @@ impl Bridge {
     /// name it was saved as, and the host hears when unsaved changes appear or go away (the
     /// crate does not repeat a state it already reported).
     pub fn sync(&self, app: &mut SheetApp) {
+        // DoeringCraft: the page's own Save button saves the workbook, as the title bar's does.
+        // `file.save` first enters the cell still being typed in (the app settles drafts before
+        // every file command); a draft the workbook refuses stays open and nothing is saved. The
+        // bytes come back through `download`, so the page gets its `gridcraft:save`.
+        if self.save_requested.replace(false)
+            && let Err(e) = app.run("file.save", serde_json::json!({}))
+        {
+            log::error!("save requested by the page failed: {e}");
+        }
         let saved = std::mem::take(&mut *self.saved.borrow_mut());
         sync_saved(&saved, app);
-        self.host.post_dirty(app.session.documents().iter().any(|d| d.is_dirty()));
+        // DoeringCraft: a cell still being typed in counts as unsaved, so the page asks before it
+        // closes the window on it.
+        self.host.post_dirty(app.session.documents().iter().any(|d| d.is_dirty()) || app.editor.is_some());
     }
 
     fn post_save(&self, path: &str, bytes: &[u8]) -> Result<(), String> {
@@ -115,6 +129,45 @@ impl Bridge {
         Ok(())
     }
 
+    /// DoeringCraft: `{ type: "gridcraft:save-request" }` from the framing page asks the app to
+    /// save the active workbook, as its own Save command would. The pinned host crate knows no
+    /// such message, so this listens beside it, under the same rule: only the same-origin parent
+    /// is heard. A page host (`data-host="page"`) dispatches the same name on the canvas.
+    fn listen_save_request(&self, ctx: egui::Context) {
+        use wasm_bindgen::JsCast as _;
+        use wasm_bindgen::closure::Closure;
+        let kind = message_type(APP, "save-request");
+        let flag = self.save_requested.clone();
+        match &*self.save_target {
+            SaveTarget::Parent { parent, origin } => {
+                let Some(window) = web_sys::window() else { return };
+                let (parent, origin) = (parent.clone(), origin.clone());
+                let on_message = Closure::<dyn FnMut(web_sys::MessageEvent)>::new(move |event: web_sys::MessageEvent| {
+                    if event.origin() != origin || !event.source().is_some_and(|source| js_sys::Object::is(&source, &parent)) {
+                        return;
+                    }
+                    let sent = js_sys::Reflect::get(&event.data(), &JsValue::from_str("type")).ok().and_then(|value| value.as_string());
+                    if sent.as_deref() == Some(kind.as_str()) {
+                        flag.set(true);
+                        ctx.request_repaint();
+                    }
+                });
+                if window.add_event_listener_with_callback("message", on_message.as_ref().unchecked_ref()).is_ok() {
+                    on_message.forget();
+                }
+            }
+            SaveTarget::Page(canvas) => {
+                let on_event = Closure::<dyn FnMut(web_sys::Event)>::new(move |_event: web_sys::Event| {
+                    flag.set(true);
+                    ctx.request_repaint();
+                });
+                if canvas.add_event_listener_with_callback(&kind, on_event.as_ref().unchecked_ref()).is_ok() {
+                    on_event.forget();
+                }
+            }
+        }
+    }
+
     fn listen(&self, inbox: Inbox, ctx: egui::Context) {
         self.host.listen(move |message| {
             if let Message::Open { name, data } = message {
@@ -122,6 +175,19 @@ impl Bridge {
             }
         });
     }
+}
+
+/// DoeringCraft: `?name=` is the file name of a new workbook, for which the framing page sends no
+/// `gridcraft:open`. Cleaned as the host crate cleans an open request's name; a name without the
+/// workbook extension gets it, so a name with a dot in it (`Angebot 12.5`) is saved whole. `None`
+/// when nothing usable is left.
+pub fn new_workbook_name(name: &str) -> Option<String> {
+    let name = file_name(Some(name), "");
+    if name.is_empty() {
+        return None;
+    }
+    let is_workbook = name.rsplit_once('.').is_some_and(|(stem, ext)| !stem.is_empty() && ext.eq_ignore_ascii_case("xlsx"));
+    Some(if is_workbook { name } else { format!("{name}.xlsx") })
 }
 
 /// A save-only adapter: the pinned host crate's `post_save` cannot add app-specific fields.

@@ -1,0 +1,62 @@
+# DoeringCraft: nur das Web-Paket (WebAssembly) bauen, für das Doering Dashboard.
+# Ausgabe: Artefakt "gridcraft-web" mit gridcraft-web-<version>.zip (wie packaging/web/package.sh) und SHA256SUMS.txt.
+# Aufbau wie der Web-Job im gemeinsamen Release-Workflow des Originals (storytold/craft-common-actions),
+# ohne Signieren und ohne Veröffentlichung.
+name: Web-Paket (DoeringCraft)
+
+on:
+  push:
+    branches: [doering-0.20]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-doering-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web (wasm)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: 0
+      RUST_BACKTRACE: 1
+      GRIDCRAFT_BUILD_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Die eingecheckte de_extra.rs muss zur Tabelle der deutschen Ergänzungen passen.
+      - name: Deutsche Ergänzungen prüfen
+        run: python3 packaging/doering/de_extra.py --pruefen
+      - id: rust
+        uses: storytold/craft-common-actions/actions/rust-channel@main
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+          targets: ${{ steps.rust.outputs.targets }}
+          components: ${{ steps.rust.outputs.components }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: web-doering
+      - uses: storytold/craft-common-actions/actions/install-trunk@main
+      - name: Bauen
+        run: cd apps/gridcraft-web && trunk build --release --dist "$GITHUB_WORKSPACE/dist/web" --public-url ./
+      # GitHub nimmt keine Datei über 100 MB an: Das Skript packt die WebAssembly-Datei nur, wenn sie über 90 MB hat.
+      - name: WebAssembly-Datei bei Bedarf packen
+        run: python3 packaging/doering/web-packen.py dist/web
+      - name: Paket schnüren
+        run: packaging/web/package.sh --skip-build
+      - name: Prüfsummen
+        run: cd dist/release && sha256sum *.zip | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gridcraft-web
+          path: dist/release/*
+          if-no-files-found: error

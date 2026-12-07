@@ -247,6 +247,11 @@ pub struct SheetApp {
     pub ui: UiState,
     /// The window chrome to draw (see [`Chrome`]).
     pub chrome: Chrome,
+    /// DoeringCraft: framed by the Doering Dashboard (`?host=parent`). The page around it saves the
+    /// file and sets the theme, so Share, the theme switch and the Automate tab are left out.
+    pub hosted: bool,
+    /// DoeringCraft: the name the host page gives a new workbook (`?name=`), instead of `Mappe1`.
+    pub host_new_name: Option<String>,
     /// Scroll position per (window id, sheet uid): each sheet keeps its own when sheets are
     /// inserted, deleted or moved.
     pub views: HashMap<(u64, u64), SheetView>,
