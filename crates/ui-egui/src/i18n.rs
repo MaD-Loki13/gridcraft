@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 mod cs;
 mod de;
+mod de_extra;
 mod el;
 mod es;
 mod es_functions;
@@ -216,7 +217,9 @@ impl Language {
             Self::Ko => ko::translate(text),
             Self::Ru => ru::translate(text),
             Self::PtBr => pt::translate(text),
-            Self::De => de::translate(text),
+            // DoeringCraft: `de_extra` names the app (it goes first for those few labels) and adds
+            // the German the upstream catalog lacks (it goes last, so an upstream entry wins).
+            Self::De => de_extra::renamed(text).or_else(|| de::translate(text)).or_else(|| de_extra::translate(text)),
             Self::Cs => cs::translate(text),
             Self::Fr => fr::translate(text),
             Self::Sr => sr::translate(text),

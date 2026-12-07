@@ -146,6 +146,10 @@ pub(super) fn view(app: &mut SheetApp, ui: &mut Ui) {
     });
     // Interface language: settings live in the View tab, like Excel's Options. The label follows
     // the current language so it stays readable; the choices are always shown in their own script.
+    // DoeringCraft: the web build is German only, so it offers no interface language.
+    if cfg!(target_arch = "wasm32") {
+        return;
+    }
     ui.vertical(|ui| {
         let label = ui.label(egui::RichText::new(lang.tr("Interface language")).font(theme::ui_font(11.5)).color(t.text_dim));
         egui::ComboBox::from_id_salt("ui_language")

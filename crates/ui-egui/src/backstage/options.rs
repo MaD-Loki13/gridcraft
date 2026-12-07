@@ -76,6 +76,10 @@ fn general_options(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
             .response
             .labelled_by(label.id);
         ui.end_row();
+        // DoeringCraft: the web build is German only, so it offers no interface language.
+        if cfg!(target_arch = "wasm32") {
+            return;
+        }
         let label = ui.label(lang.tr("Interface language"));
         egui::ComboBox::from_id_salt("backstage_language")
             .width(160.0)
