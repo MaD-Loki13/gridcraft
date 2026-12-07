@@ -6,16 +6,16 @@ use super::{Dialog, Field, Json, Map, SheetApp, json, vec2};
 /// the shared buttons do, so cancelling is never taken for a confirmation.
 pub(super) fn goal_seek(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &mut bool, open: &mut bool) {
     egui::Grid::new("gs").show(ui, |ui| {
-        let l = ui.label("Set cell:");
+        let l = ui.label(crate::i18n::current(ui.ctx()).tr("Set cell:"));
         ref_edit(app, ui, d, "set", RefLabel::By(l.id), 200.0);
         ui.end_row();
-        let l = ui.label("To value:");
+        let l = ui.label(crate::i18n::current(ui.ctx()).tr("To value:"));
         let mut to = d.values.get("to").and_then(Json::as_str).unwrap_or("").to_string();
         if ui.add(egui::TextEdit::singleline(&mut to).desired_width(170.0)).labelled_by(l.id).changed() {
             d.values.insert("to".into(), json!(to));
         }
         ui.end_row();
-        let l = ui.label("By changing cell:");
+        let l = ui.label(crate::i18n::current(ui.ctx()).tr("By changing cell:"));
         ref_edit(app, ui, d, "changing", RefLabel::By(l.id), 200.0);
         ui.end_row();
     });
@@ -231,14 +231,14 @@ const TOOLPAK_CHROME: f32 = 240.0;
 pub(super) fn analysis_toolpak(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, confirm: &mut bool, open: &mut bool) {
     use gridcraft_engine::cmd::analysis::TOOLS;
     if d.values.get("askOverwrite").and_then(Json::as_bool) == Some(true) {
-        ui.label("The output range already holds data. Replace it with the report?");
+        ui.label(crate::i18n::current(ui.ctx()).tr("The output range already holds data. Replace it with the report?"));
         ui.horizontal(|ui| {
-            if ui.button("Replace").clicked() {
+            if ui.button(crate::i18n::current(ui.ctx()).tr("Replace")).clicked() {
                 d.values.remove("askOverwrite");
                 d.values.insert("overwrite".into(), json!(true));
                 *confirm = true;
             }
-            if ui.button("Cancel").clicked() {
+            if ui.button(crate::i18n::current(ui.ctx()).tr("Cancel")).clicked() {
                 d.values.remove("askOverwrite");
             }
         });
@@ -350,7 +350,7 @@ fn solver_options(ui: &mut egui::Ui, d: &mut Dialog, edit: impl Fn(&mut egui::Ui
             if ui.button(" Cancel ").clicked() {
                 cancel_solver_options(d);
             }
-            if ui.button("  OK  ").clicked() {
+            if ui.button(crate::i18n::current(ui.ctx()).tr("  OK  ")).clicked() {
                 done = true;
             }
         });
@@ -458,12 +458,12 @@ pub(super) fn solver(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, conf
         return;
     }
     ui.horizontal(|ui| {
-        let l = ui.label("Set Objective:");
+        let l = ui.label(crate::i18n::current(ui.ctx()).tr("Set Objective:"));
         ref_edit(app, ui, d, "objective", RefLabel::By(l.id), 230.0);
     });
     let goal = text(d, "goal");
     ui.horizontal(|ui| {
-        ui.label("To:");
+        ui.label(crate::i18n::current(ui.ctx()).tr("To:"));
         for (g, label) in [("max", "Max"), ("min", "Min"), ("value", "Value Of:")] {
             if ui.radio(goal == g, label).clicked() {
                 d.values.insert("goal".into(), json!(g));
@@ -471,9 +471,9 @@ pub(super) fn solver(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, conf
         }
         edit(ui, d, "value", 80.0, "Value Of:");
     });
-    let l = ui.label("By Changing Variable Cells:");
+    let l = ui.label(crate::i18n::current(ui.ctx()).tr("By Changing Variable Cells:"));
     ref_edit(app, ui, d, "variables", RefLabel::By(l.id), 420.0);
-    ui.label("Subject to the Constraints:");
+    ui.label(crate::i18n::current(ui.ctx()).tr("Subject to the Constraints:"));
     let list: Vec<String> = d
         .values
         .get("constraints")
@@ -508,7 +508,7 @@ pub(super) fn solver(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, conf
         if !matches!(op.as_str(), "int" | "bin") {
             ref_edit(app, ui, d, "newRhs", RefLabel::Named("Constraint Value"), 130.0);
         }
-        if ui.button("Add").clicked() {
+        if ui.button(crate::i18n::current(ui.ctx()).tr("Add")).clicked() {
             let lhs = text(d, "newLhs");
             if !lhs.trim().is_empty() {
                 let rhs = if matches!(op.as_str(), "int" | "bin") { String::new() } else { format!(" {}", text(d, "newRhs").trim()) };
@@ -528,12 +528,12 @@ pub(super) fn solver(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, conf
         }
     });
     let mut nonneg = d.values.get("nonNegative").and_then(Json::as_bool).unwrap_or(true);
-    if ui.checkbox(&mut nonneg, "Make Unconstrained Variables Non-Negative").changed() {
+    if ui.checkbox(&mut nonneg, crate::i18n::current(ui.ctx()).tr("Make Unconstrained Variables Non-Negative")).changed() {
         d.values.insert("nonNegative".into(), json!(nonneg));
     }
     let method = text(d, "method");
     ui.horizontal(|ui| {
-        ui.label("Select a Solving Method:");
+        ui.label(crate::i18n::current(ui.ctx()).tr("Select a Solving Method:"));
         let label = |m: &str| match m {
             "simplex" => "Simplex LP",
             "evolutionary" => "Evolutionary",
@@ -592,7 +592,7 @@ pub(super) fn solver(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, conf
         if ui.selectable_label(shown, "Load/Save").clicked() {
             d.values.insert("modelArea".into(), json!(!shown));
         }
-        if ui.button("Options").clicked() {
+        if ui.button(crate::i18n::current(ui.ctx()).tr("Options")).clicked() {
             open_solver_options(d);
         }
     });
@@ -633,7 +633,7 @@ pub(super) fn solver(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, conf
         } else if let Some(asked) = asked {
             ui.horizontal_wrapped(|ui| {
                 ui.label(format!("{asked} already holds data. Replace it with the model?"));
-                if ui.button("Replace").clicked() && at_home(app, d) {
+                if ui.button(crate::i18n::current(ui.ctx()).tr("Replace")).clicked() && at_home(app, d) {
                     save_solver_model(app, d, &asked, true);
                 }
                 if ui.button("Don't Replace").clicked() {
@@ -658,7 +658,7 @@ pub(super) fn solver(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, conf
             if solve.clicked() && !text(d, "objective").trim().is_empty() {
                 *confirm = true;
             }
-            if ui.button(" Close ").clicked() {
+            if ui.button(crate::i18n::current(ui.ctx()).tr(" Close ")).clicked() {
                 *open = false;
             }
         });
@@ -673,10 +673,10 @@ pub(super) fn solver_results(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dial
     let restore = d.values.get("restore").and_then(Json::as_bool).unwrap_or(false);
     if changed {
         ui.add_space(4.0);
-        if ui.radio(!restore, "Keep Solver Solution").clicked() {
+        if ui.radio(!restore, crate::i18n::current(ui.ctx()).tr("Keep Solver Solution")).clicked() {
             d.values.insert("restore".into(), json!(false));
         }
-        if ui.radio(restore, "Restore Original Values").clicked() {
+        if ui.radio(restore, crate::i18n::current(ui.ctx()).tr("Restore Original Values")).clicked() {
             d.values.insert("restore".into(), json!(true));
         }
     }
@@ -696,7 +696,7 @@ pub(super) fn solver_results(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dial
     let offered = |key: &str| key != "sensitivityReport" || sensitivity;
     if solved {
         ui.add_space(4.0);
-        ui.label("Reports:");
+        ui.label(crate::i18n::current(ui.ctx()).tr("Reports:"));
         for (key, label) in [("answerReport", "Answer"), ("sensitivityReport", "Sensitivity"), ("limitsReport", "Limits")] {
             let mut on = offered(key) && d.values.get(key).and_then(Json::as_bool).unwrap_or(false);
             let check = ui.add_enabled(offered(key), egui::Checkbox::new(&mut on, label)).on_disabled_hover_text(why_not);

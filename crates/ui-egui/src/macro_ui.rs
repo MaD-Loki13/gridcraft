@@ -216,7 +216,7 @@ pub fn question_box(app: &mut SheetApp, ctx: &egui::Context) {
         ui.add(egui::Label::new(&q.text).wrap());
         ui.add_space(8.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.button("Cancel").clicked() || crate::framework::escape_pressed(ui.ctx()) {
+            if ui.button(crate::i18n::current(ui.ctx()).tr("Cancel")).clicked() || crate::framework::escape_pressed(ui.ctx()) {
                 answer = Some(None);
             }
             // Right to left: list the choices reversed, so the first one ends up next to Cancel
@@ -508,7 +508,7 @@ pub fn macros_dialog(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, open: &mut
         });
     });
     ui.add_space(6.0);
-    ui.label("Description");
+    ui.label(crate::i18n::current(ui.ctx()).tr("Description"));
     let desc = list.iter().find(|e| e.kind == kind && e.name.eq_ignore_ascii_case(name.trim())).map(|e| e.description.clone()).unwrap_or_default();
     ui.label(egui::RichText::new(if desc.is_empty() { " ".to_string() } else { desc }).color(t.text_dim));
     if vba {
@@ -556,7 +556,7 @@ fn options(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog) {
     ui.add_space(6.0);
     let mut done = false;
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if ui.button("Cancel").clicked() {
+        if ui.button(crate::i18n::current(ui.ctx()).tr("Cancel")).clicked() {
             done = true;
         }
         if ui.add_enabled(conflict.is_none(), egui::Button::new("OK")).clicked() {
@@ -650,14 +650,14 @@ pub fn record_dialog(app: &mut SheetApp, ui: &mut Ui, d: &mut Dialog, open: &mut
     ui.add_space(4.0);
     let label = ui.label("Description:");
     ui.add(egui::TextEdit::multiline(&mut desc).desired_rows(3).desired_width(f32::INFINITY).id_salt("record_description")).labelled_by(label.id);
-    ui.checkbox(&mut app.macros.relative, "Use Relative References");
+    ui.checkbox(&mut app.macros.relative, crate::i18n::current(ui.ctx()).tr("Use Relative References"));
     let problem = record_problem(app, &name, &key);
     if let Some(p) = &problem {
         ui.label(egui::RichText::new(p).color(Tokens::get(ui.ctx()).danger));
     }
     ui.add_space(6.0);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if ui.button("Cancel").clicked() {
+        if ui.button(crate::i18n::current(ui.ctx()).tr("Cancel")).clicked() {
             *open = false;
         }
         if ui.add_enabled(problem.is_none(), egui::Button::new("OK")).clicked() {
